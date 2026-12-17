@@ -105,6 +105,9 @@
           <span class="nav-badge hidden" id="sidebarUnpaidBadge">0</span>
         </div>
       </div>
+      <div class="nav-item school-only-nav" id="nav-tabulation" data-section="tabulation">
+        <span>📝 Mark Tabulation Sheet</span>
+      </div>
       <div class="nav-item admin-only-nav hidden" id="nav-admin" data-section="admin">
         <span>📋 All School Registrations</span>
       </div>
@@ -130,6 +133,7 @@
             <div class="quick-actions">
               <button type="button" class="btn btn-teal" data-nav="assign">➕ Add Participant</button>
               <button type="button" class="btn btn-blue" data-nav="payment">💳 Make Payment</button>
+              <button type="button" class="btn btn-outline" data-nav="tabulation">📝 Mark Tabulation</button>
             </div>
           </div>
 
@@ -481,6 +485,88 @@
             </div>
           </div>
 
+        </div>
+      </section>
+
+      <!-- SECTION 2B: MARK TABULATION SHEET (SCHOOL USER) -->
+      <section id="section-tabulation" class="hidden">
+        <div class="section-header">
+          <div>
+            <h2>📝 Mark Tabulation Sheet</h2>
+            <div class="breadcrumb">Dashboard / <span>Mark Tabulation Sheet</span></div>
+          </div>
+          <div class="header-actions no-print">
+            <button type="button" class="btn btn-outline-light" id="printTabulationBtn">🖨️ Print Sheet</button>
+            <button type="button" class="btn btn-outline-light" id="exportTabulationCsvBtn">⬇ Export CSV</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="tab-stats-strip">
+            <div class="tab-mini-stat">
+              <span class="tab-mini-label">Candidates</span>
+              <strong id="tabStatCandidates">0</strong>
+            </div>
+            <div class="tab-mini-stat">
+              <span class="tab-mini-label">Evaluated</span>
+              <strong id="tabStatEvaluated">0</strong>
+            </div>
+            <div class="tab-mini-stat">
+              <span class="tab-mini-label">Highest Score</span>
+              <strong id="tabStatHighest">0 / 100</strong>
+            </div>
+            <div class="tab-mini-stat">
+              <span class="tab-mini-label">Average Score</span>
+              <strong id="tabStatAverage">0.0</strong>
+            </div>
+          </div>
+
+          <div class="filter-bar no-print">
+            <input type="text" id="tabSearchInput" placeholder="🔍 Search student name, Adm No, or school..." />
+            <select id="tabExamFilter">
+              <option value="ALL">All Exams</option>
+              <option value="KIDS 1">KIDS 1</option>
+              <option value="KIDS 2">KIDS 2</option>
+              <option value="SUB JUNIOR">SUB JUNIOR</option>
+              <option value="JUNIOR">JUNIOR</option>
+              <option value="SENIOR">SENIOR</option>
+            </select>
+            <select id="tabTalentFilter">
+              <option value="ALL">All Talent Areas</option>
+              <option value="Leadership Talent">Leadership Talent</option>
+              <option value="Innovative Talent">Innovative Talent</option>
+              <option value="Technical Talent">Technical Talent</option>
+            </select>
+            <button type="button" class="btn btn-outline" id="tabSortRankBtn">🏆 Sort by Rank</button>
+            <button type="button" class="btn btn-teal" id="saveTabulationBtn">💾 Save Marks</button>
+          </div>
+
+          <div class="tab-legend">
+            <span><strong>Marking Scheme:</strong> Written (50) + Talent Assessment (30) + Viva (20) = 100 Marks</span>
+            <span><strong>Grades:</strong> A+ (90+) • A (80+) • B+ (70+) • B (60+) • C (50+) • D (40+) • F (&lt;40)</span>
+          </div>
+
+          <div class="table-wrap">
+            <table class="tabulation-table">
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Adm No</th>
+                  <th>Student Name</th>
+                  <th>School</th>
+                  <th>Exam</th>
+                  <th>Key Talent Area</th>
+                  <th>Written (50)</th>
+                  <th>Talent (30)</th>
+                  <th>Viva (20)</th>
+                  <th>Total (100)</th>
+                  <th>%</th>
+                  <th>Grade</th>
+                  <th class="no-print">Absent</th>
+                </tr>
+              </thead>
+              <tbody id="tabulationTableBody"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 

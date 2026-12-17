@@ -58,6 +58,8 @@ function saveJson(key, value) {
 let studentDirectory = loadJson("lsts_students", DEFAULT_STUDENTS);
 let participants = loadJson("lsts_participants", []);
 let paymentRecords = loadJson("lsts_payments", []);
+let marksMap = loadJson("lsts_marks", {});
+let tabSortByRank = false;
 let selectedStudentAdms = [];
 let showingPaymentList = false;
 let currentReceiptDataUrl = null;
@@ -138,7 +140,7 @@ function showSection(section) {
   if (currentAuthRole === "admin" && section !== "admin") return;
   if (currentAuthRole === "school" && section === "admin") return;
 
-  const sections = ["dashboard", "assign", "payment", "admin"];
+  const sections = ["dashboard", "assign", "payment", "tabulation", "admin"];
   sections.forEach(name => {
     document.getElementById(`section-${name}`).classList.toggle("hidden", name !== section);
     const nav = document.getElementById(`nav-${name}`);
@@ -162,6 +164,7 @@ function showSection(section) {
     renderPaymentTable();
     renderPaymentHistory();
   }
+  if (section === "tabulation") renderTabulationTable();
   if (section === "admin") renderAdminRegistrations();
 }
 
@@ -513,7 +516,9 @@ function removeParticipant(adm, exam) {
     return;
   }
   participants = participants.filter(p => !(p.adm === adm && p.exam === exam));
+  delete marksMap[`${adm}|${exam}`];
   saveJson("lsts_participants", participants);
+  saveJson("lsts_marks", marksMap);
   renderRegisteredTable();
   renderDashboard();
   showToast(`Removed ${target.name} from ${exam}.`);
@@ -921,6 +926,414 @@ function closeReceiptModal() {
   document.getElementById("receiptModal").classList.add("hidden");
 }
 
+// Mark Tabulation Sheet (School User)
+function getParticipantKey(p) {
+  return `${p.adm}|${p.exam}`;
+}
+
+function getMarkEntry(key) {
+  const existing = marksMap[key];
+  return existing
+    ? {
+        written: existing.written ?? "",
+        talent: existing.talent ?? "",
+        viva: existing.viva ?? "",
+        absent: Boolean(existing.absent)
+      }
+    : { written: "", talent: "", viva: "", absent: false };
+}
+
+function clampMark(raw, max) {
+  if (raw === "" || raw === null || raw === undefined) return "";
+  const num = Number(raw);
+  if (Number.isNaN(num)) return "";
+  return Math.max(0, Math.min(max, Math.round(num * 10) / 10));
+}
+
+function computeMarkMetrics(entry) {
+  if (entry.absent) {
+    return {
+      evaluated: true,
+      absent: true,
+      total: null,
+      pct: "AB",
+      grade: "AB",
+      gradeClass: "grade-pill grade-ab"
+    };
+  }
+
+  const hasAny = entry.written !== "" || entry.talent !== "" || entry.viva !== "";
+  if (!hasAny) {
+    return {
+      evaluated: false,
+      absent: false,
+      total: null,
+      pct: "-",
+      grade: "-",
+      gradeClass: "grade-pill grade-ab"
+    };
+  }
+
+  const total = Math.round(
+    (Number(entry.written || 0) + Number(entry.talent || 0) + Number(entry.viva || 0)) * 10
+  ) / 10;
+
+  let grade = "F";
+  let gradeClass = "grade-pill grade-fail";
+  if (total >= 90) {
+    grade = "A+";
+    gradeClass = "grade-pill grade-top";
+  } else if (total >= 80) {
+    grade = "A";
+    gradeClass = "grade-pill grade-top";
+  } else if (total >= 70) {
+    grade = "B+";
+    gradeClass = "grade-pill";
+  } else if (total >= 60) {
+    grade = "B";
+    gradeClass = "grade-pill";
+  } else if (total >= 50) {
+    grade = "C";
+    gradeClass = "grade-pill";
+  } else if (total >= 40) {
+    grade = "D";
+    gradeClass = "grade-pill";
+  }
+
+  return {
+    evaluated: true,
+    absent: false,
+    total,
+    pct: `${total}%`,
+    grade,
+    gradeClass
+  };
+}
+
+function getFilteredTabulationParticipants() {
+  const query = document.getElementById("tabSearchInput").value.trim().toLowerCase();
+  const examFilter = document.getElementById("tabExamFilter").value;
+  const talentFilter = document.getElementById("tabTalentFilter").value;
+
+  return participants.filter(p => {
+    const talent = getParticipantTalentArea(p);
+    const school = p.schoolName || "";
+    const matchesExam = examFilter === "ALL" || p.exam === examFilter;
+    const matchesTalent = talentFilter === "ALL" || talent === talentFilter;
+    const matchesQuery = !query ||
+      p.name.toLowerCase().includes(query) ||
+      p.adm.toLowerCase().includes(query) ||
+      school.toLowerCase().includes(query);
+    return matchesExam && matchesTalent && matchesQuery;
+  });
+}
+
+function computeRankMap(list) {
+  const scored = list
+    .map(p => {
+      const key = getParticipantKey(p);
+      const metrics = computeMarkMetrics(getMarkEntry(key));
+      return { key, metrics };
+    })
+    .filter(item => item.metrics.evaluated && !item.metrics.absent && item.metrics.total !== null)
+    .sort((a, b) => b.metrics.total - a.metrics.total);
+
+  const rankMap = {};
+  let currentRank = 0;
+  let lastScore = null;
+  scored.forEach((item, idx) => {
+    if (lastScore === null || item.metrics.total < lastScore) {
+      currentRank = idx + 1;
+      lastScore = item.metrics.total;
+    }
+    rankMap[item.key] = currentRank;
+  });
+  return rankMap;
+}
+
+function updateTabulationSummaryAndRanks(filtered) {
+  const rankMap = computeRankMap(filtered);
+  let evaluatedCount = 0;
+  let scoredTotals = [];
+
+  filtered.forEach(p => {
+    const key = getParticipantKey(p);
+    const metrics = computeMarkMetrics(getMarkEntry(key));
+    if (metrics.evaluated && !metrics.absent && metrics.total !== null) {
+      evaluatedCount++;
+      scoredTotals.push(metrics.total);
+    }
+  });
+
+  const highest = scoredTotals.length ? Math.max(...scoredTotals) : 0;
+  const avg = scoredTotals.length
+    ? (scoredTotals.reduce((a, b) => a + b, 0) / scoredTotals.length).toFixed(1)
+    : "0.0";
+
+  document.getElementById("tabStatCandidates").textContent = String(filtered.length);
+  document.getElementById("tabStatEvaluated").textContent = String(evaluatedCount);
+  document.getElementById("tabStatHighest").textContent = `${highest} / 100`;
+  document.getElementById("tabStatAverage").textContent = avg;
+
+  document.querySelectorAll("#tabulationTableBody tr[data-key]").forEach(row => {
+    const key = row.dataset.key;
+    const rankCell = row.querySelector("[data-col='rank']");
+    if (!rankCell) return;
+    const rank = rankMap[key];
+    rankCell.innerHTML = "";
+    const badge = document.createElement("span");
+    badge.className = "rank-badge" + (rank && rank <= 3 ? ` rank-${rank}` : "");
+    badge.textContent = rank ? `#${rank}` : "-";
+    rankCell.appendChild(badge);
+  });
+}
+
+function createMarkInput(value, max, disabled, onChange) {
+  const input = document.createElement("input");
+  input.type = "number";
+  input.min = "0";
+  input.max = String(max);
+  input.step = "0.5";
+  input.className = "mark-input";
+  input.placeholder = "0";
+  input.value = value === "" ? "" : String(value);
+  input.disabled = disabled;
+  input.addEventListener("input", onChange);
+  input.addEventListener("blur", () => {
+    if (input.value !== "") {
+      const clamped = clampMark(input.value, max);
+      input.value = clamped === "" ? "" : String(clamped);
+    }
+  });
+  return input;
+}
+
+function renderTabulationTable() {
+  const tbody = document.getElementById("tabulationTableBody");
+  let filtered = getFilteredTabulationParticipants();
+  tbody.innerHTML = "";
+
+  if (participants.length === 0) {
+    updateTabulationSummaryAndRanks([]);
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 13;
+    const wrap = document.createElement("div");
+    wrap.className = "tab-empty-wrap";
+    wrap.appendChild(document.createTextNode("No participants registered yet. "));
+    const goBtn = document.createElement("button");
+    goBtn.type = "button";
+    goBtn.className = "btn btn-teal";
+    goBtn.style.marginLeft = "8px";
+    goBtn.textContent = "➕ Add Participants First";
+    goBtn.addEventListener("click", () => showSection("assign"));
+    wrap.appendChild(goBtn);
+    td.appendChild(wrap);
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+
+  if (filtered.length === 0) {
+    updateTabulationSummaryAndRanks([]);
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 13;
+    td.style.textAlign = "center";
+    td.style.color = "#64748b";
+    td.textContent = "No participants match the selected filter.";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+
+  if (tabSortByRank) {
+    const rankMap = computeRankMap(filtered);
+    filtered = [...filtered].sort((a, b) => {
+      const ra = rankMap[getParticipantKey(a)] ?? Number.MAX_SAFE_INTEGER;
+      const rb = rankMap[getParticipantKey(b)] ?? Number.MAX_SAFE_INTEGER;
+      if (ra !== rb) return ra - rb;
+      return a.name.localeCompare(b.name);
+    });
+  }
+
+  filtered.forEach(p => {
+    const key = getParticipantKey(p);
+    const entry = getMarkEntry(key);
+    const metrics = computeMarkMetrics(entry);
+    const talent = getParticipantTalentArea(p);
+
+    const tr = document.createElement("tr");
+    tr.dataset.key = key;
+
+    const rankTd = document.createElement("td");
+    rankTd.dataset.col = "rank";
+    tr.appendChild(rankTd);
+
+    tr.appendChild(createCell(p.adm));
+    tr.appendChild(createCell(p.name));
+    tr.appendChild(createCell(p.schoolName || "-"));
+    tr.appendChild(createCell(`LITTLE SCHOLAR ${p.exam}`));
+    tr.appendChild(createPillCell(talent, getTalentBadgeClass(talent)));
+
+    const totalTd = createCell(metrics.absent ? "AB" : (metrics.total === null ? "-" : String(metrics.total)));
+    totalTd.style.fontWeight = "700";
+    const pctTd = createCell(metrics.pct);
+    const gradeTd = document.createElement("td");
+    const gradeSpan = document.createElement("span");
+    gradeSpan.className = metrics.gradeClass;
+    gradeSpan.textContent = metrics.grade;
+    gradeTd.appendChild(gradeSpan);
+
+    const refreshRow = () => {
+      const current = getMarkEntry(key);
+      const m = computeMarkMetrics(current);
+      totalTd.textContent = m.absent ? "AB" : (m.total === null ? "-" : String(m.total));
+      pctTd.textContent = m.pct;
+      gradeSpan.className = m.gradeClass;
+      gradeSpan.textContent = m.grade;
+      saveJson("lsts_marks", marksMap);
+      updateTabulationSummaryAndRanks(getFilteredTabulationParticipants());
+    };
+
+    const writtenTd = document.createElement("td");
+    const writtenInput = createMarkInput(entry.written, 50, entry.absent, e => {
+      const current = getMarkEntry(key);
+      current.written = clampMark(e.target.value, 50);
+      marksMap[key] = current;
+      refreshRow();
+    });
+    writtenTd.appendChild(writtenInput);
+
+    const talentTd = document.createElement("td");
+    const talentInput = createMarkInput(entry.talent, 30, entry.absent, e => {
+      const current = getMarkEntry(key);
+      current.talent = clampMark(e.target.value, 30);
+      marksMap[key] = current;
+      refreshRow();
+    });
+    talentTd.appendChild(talentInput);
+
+    const vivaTd = document.createElement("td");
+    const vivaInput = createMarkInput(entry.viva, 20, entry.absent, e => {
+      const current = getMarkEntry(key);
+      current.viva = clampMark(e.target.value, 20);
+      marksMap[key] = current;
+      refreshRow();
+    });
+    vivaTd.appendChild(vivaInput);
+
+    const absentTd = document.createElement("td");
+    absentTd.className = "col-check no-print";
+    const absentCb = document.createElement("input");
+    absentCb.type = "checkbox";
+    absentCb.checked = entry.absent;
+    absentCb.setAttribute("aria-label", `Mark ${p.name} absent`);
+    absentCb.addEventListener("change", () => {
+      const current = getMarkEntry(key);
+      current.absent = absentCb.checked;
+      marksMap[key] = current;
+      writtenInput.disabled = current.absent;
+      talentInput.disabled = current.absent;
+      vivaInput.disabled = current.absent;
+      refreshRow();
+    });
+    absentTd.appendChild(absentCb);
+
+    tr.appendChild(writtenTd);
+    tr.appendChild(talentTd);
+    tr.appendChild(vivaTd);
+    tr.appendChild(totalTd);
+    tr.appendChild(pctTd);
+    tr.appendChild(gradeTd);
+    tr.appendChild(absentTd);
+    tbody.appendChild(tr);
+  });
+
+  updateTabulationSummaryAndRanks(filtered);
+}
+
+function toggleTabulationRankSort() {
+  tabSortByRank = !tabSortByRank;
+  document.getElementById("tabSortRankBtn").textContent = tabSortByRank
+    ? "📋 Default Order"
+    : "🏆 Sort by Rank";
+  renderTabulationTable();
+}
+
+function saveTabulationMarks() {
+  saveJson("lsts_marks", marksMap);
+  showToast("Mark tabulation sheet saved!");
+}
+
+function exportTabulationCsv() {
+  const filtered = getFilteredTabulationParticipants();
+  if (filtered.length === 0) {
+    showToast("No tabulation rows to export.", true);
+    return;
+  }
+
+  const rankMap = computeRankMap(filtered);
+  const rows = tabSortByRank
+    ? [...filtered].sort((a, b) => (rankMap[getParticipantKey(a)] ?? 999999) - (rankMap[getParticipantKey(b)] ?? 999999))
+    : filtered;
+
+  const headers = [
+    "Rank",
+    "Adm No",
+    "Student Name",
+    "Name of School",
+    "Place of School",
+    "Exam",
+    "Key Talent Area",
+    "Written (50)",
+    "Talent Assessment (30)",
+    "Viva (20)",
+    "Total (100)",
+    "Percentage",
+    "Grade",
+    "Attendance"
+  ];
+  const escapeCsv = val => `"${String(val ?? "").replace(/"/g, '""')}"`;
+
+  const lines = [
+    headers.map(escapeCsv).join(","),
+    ...rows.map(p => {
+      const key = getParticipantKey(p);
+      const entry = getMarkEntry(key);
+      const m = computeMarkMetrics(entry);
+      const rank = rankMap[key] ? `#${rankMap[key]}` : "-";
+      return [
+        rank,
+        p.adm,
+        p.name,
+        p.schoolName || "",
+        p.schoolPlace || p.zone || "",
+        `LITTLE SCHOLAR ${p.exam}`,
+        getParticipantTalentArea(p),
+        entry.absent ? "AB" : entry.written,
+        entry.absent ? "AB" : entry.talent,
+        entry.absent ? "AB" : entry.viva,
+        entry.absent ? "AB" : (m.total === null ? "" : m.total),
+        m.pct,
+        m.grade,
+        entry.absent ? "Absent" : "Present"
+      ].map(escapeCsv).join(",");
+    })
+  ];
+
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "open-school-lsts-mark-tabulation.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showToast("Exported Mark Tabulation CSV.");
+}
+
 // Admin View - All School Registrations
 function renderAdminRegistrations() {
   const uniqueSchools = Array.from(
@@ -1087,6 +1500,14 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("selectAllPay").addEventListener("change", e => toggleAllPay(e.target));
   document.getElementById("receiptFile").addEventListener("change", handleReceiptFileChange);
   document.getElementById("receiptForm").addEventListener("submit", submitPayment);
+
+  document.getElementById("tabSearchInput").addEventListener("input", renderTabulationTable);
+  document.getElementById("tabExamFilter").addEventListener("change", renderTabulationTable);
+  document.getElementById("tabTalentFilter").addEventListener("change", renderTabulationTable);
+  document.getElementById("tabSortRankBtn").addEventListener("click", toggleTabulationRankSort);
+  document.getElementById("saveTabulationBtn").addEventListener("click", saveTabulationMarks);
+  document.getElementById("printTabulationBtn").addEventListener("click", () => window.print());
+  document.getElementById("exportTabulationCsvBtn").addEventListener("click", exportTabulationCsv);
 
   document.getElementById("adminSearchInput").addEventListener("input", renderAdminRegistrations);
   document.getElementById("adminSchoolFilter").addEventListener("change", renderAdminRegistrations);
