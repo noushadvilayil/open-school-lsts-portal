@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Open School - Little Scholar Talent Search (LSTS 2026-27)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- LOGIN SCREEN (FIRST INTERFACE) -->
+  <div id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="login-logo" aria-hidden="true">🎓</div>
+        <h1>Open School LSTS 2026–27</h1>
+        <p>Little Scholar Talent Search Portal</p>
+      </div>
+
+      <div class="login-tabs" role="tablist" aria-label="Select login type">
+        <button type="button" class="login-tab active" id="tabSchoolLogin" data-login-role="school" role="tab" aria-selected="true">
+          🏫 School / User Login
+        </button>
+        <button type="button" class="login-tab" id="tabAdminLogin" data-login-role="admin" role="tab" aria-selected="false">
+          🛡️ Admin Login
+        </button>
+      </div>
+
+      <form id="loginForm" class="login-form">
+        <div class="login-role-desc" id="loginRoleDesc">
+          Sign in as a <strong>School / User</strong> to register participants and submit fee receipts.
+        </div>
+
+        <div id="loginError" class="login-error hidden" role="alert"></div>
+
+        <div class="form-group">
+          <label for="loginUsername">Username <span class="req">*</span></label>
+          <input type="text" id="loginUsername" autocomplete="username" required placeholder="Enter username" />
+        </div>
+
+        <div class="form-group">
+          <label for="loginPassword">Password <span class="req">*</span></label>
+          <div class="password-wrap">
+            <input type="password" id="loginPassword" autocomplete="current-password" required placeholder="Enter password" />
+            <button type="button" class="password-toggle" id="togglePasswordBtn" aria-label="Show password">👁</button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-green login-submit-btn" id="loginSubmitBtn">
+          Sign In to School Portal
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- AUTHENTICATED PORTAL SHELL -->
+  <div id="portalShell" class="portal-shell hidden">
+
+  <!-- Top Navbar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button type="button" class="menu-btn" id="menuToggleBtn" aria-label="Toggle navigation menu">☰</button>
+      <div class="brand-wrap">
+        <span class="brand-icon" aria-hidden="true">🎓</span>
+        <div class="brand">Asmi • Open School LSTS</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="user-role-pill" id="activeRolePill">🏫 School User</div>
+      <button type="button" class="btn-logout" id="logoutBtn">Logout</button>
+    </div>
+  </header>
+
+  <!-- School Header -->
+  <div class="school-banner">
+    <div class="school-banner-main">
+      <div class="school-banner-title" id="bannerTitle">OPEN SCHOOL LITTLE SCHOLAR REGISTRATION PORTAL</div>
+      <span id="bannerSubtitle">LSTS 2026–27 • Fee: ₹150 / participant</span>
+    </div>
+    <div class="school-banner-meta">
+      <span class="fee-pill">Fee: ₹150 / participant</span>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- Sidebar Backdrop for Mobile -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <div class="sidebar-header">Main Navigation</div>
+      <div class="nav-item active school-only-nav" id="nav-dashboard" data-section="dashboard">
+        <span>📊 Dashboard</span>
+      </div>
+      <div class="nav-item nav-group-toggle school-only-nav" id="nav-little-scholar" aria-expanded="true">
+        <span>🎓 Little Scholar</span>
+        <span class="caret">▾</span>
+      </div>
+      <div class="submenu school-only-nav" id="littleScholarSubmenu">
+        <div class="nav-item" id="nav-assign" data-section="assign">
+          <span>➕ Add Participant</span>
+        </div>
+        <div class="nav-item" id="nav-payment" data-section="payment">
+          <span>💳 Little Scholar Payment</span>
+          <span class="nav-badge hidden" id="sidebarUnpaidBadge">0</span>
+        </div>
+      </div>
+      <div class="nav-item admin-only-nav hidden" id="nav-admin" data-section="admin">
+        <span>📋 All School Registrations</span>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main">
+
+      <!-- SECTION 0: DASHBOARD -->
+      <section id="section-dashboard">
+        <div class="section-header">
+          <div>
+            <h2>📊 LSTS 2026–27 Overview</h2>
+            <div class="breadcrumb">Home / <span>Dashboard</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="info-strip">
+            <div class="info-strip-text">
+              <strong>Date:</strong> <span id="dashboardDateText">17 Dec 2026</span> &nbsp;•&nbsp;
+              <strong>Fee:</strong> ₹150 / participant
+            </div>
+            <div class="quick-actions">
+              <button type="button" class="btn btn-teal" data-nav="assign">➕ Add Participant</button>
+              <button type="button" class="btn btn-blue" data-nav="payment">💳 Make Payment</button>
+            </div>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-card stat-blue">
+              <div class="stat-top">
+                <span class="stat-label">Total Participants</span>
+                <span class="stat-emoji" aria-hidden="true">👥</span>
+              </div>
+              <div class="stat-value" id="statTotal">0</div>
+              <div class="stat-sub">Registered across all exams</div>
+            </div>
+            <div class="stat-card stat-green">
+              <div class="stat-top">
+                <span class="stat-label">Paid Participants</span>
+                <span class="stat-emoji" aria-hidden="true">✅</span>
+              </div>
+              <div class="stat-value" id="statPaid">0</div>
+              <div class="stat-sub">Receipt submitted</div>
+            </div>
+            <div class="stat-card stat-amber">
+              <div class="stat-top">
+                <span class="stat-label">Pending Payment</span>
+                <span class="stat-emoji" aria-hidden="true">⏳</span>
+              </div>
+              <div class="stat-value" id="statPending">0</div>
+              <div class="stat-sub" id="statPendingAmount">₹0 due</div>
+            </div>
+            <div class="stat-card stat-teal">
+              <div class="stat-top">
+                <span class="stat-label">Total Remitted</span>
+                <span class="stat-emoji" aria-hidden="true">💳</span>
+              </div>
+              <div class="stat-value" id="statRemitted">₹0</div>
+              <div class="stat-sub" id="statReceiptsCount">0 receipt(s) uploaded</div>
+            </div>
+          </div>
+
+          <div class="dashboard-split">
+            <div>
+              <h3 class="sub-heading">Key Talent Area Breakdown</h3>
+              <div class="talent-cards" id="talentSummaryCards"></div>
+            </div>
+          </div>
+
+          <h3 class="sub-heading">Category-wise Registration Summary</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Exam Category</th>
+                  <th>Eligible Group</th>
+                  <th>Registered</th>
+                  <th>Paid</th>
+                  <th>Pending</th>
+                  <th>Pending Fee (₹)</th>
+                </tr>
+              </thead>
+              <tbody id="dashboardSummaryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 1: ADD PARTICIPANT (ASSIGN STUDENTS IN EXAM) -->
+      <section id="section-assign" class="hidden">
+        <div class="section-header">
+          <div>
+            <h2>✎ ASSIGN STUDENTS IN EXAM</h2>
+            <div class="breadcrumb">Dashboard / Exam / <span>Add Participant</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="step-label">Step 1 • School, Exam &amp; Key Talent Area Details</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="schoolNameInput">Name of the School <span class="req">*</span></label>
+              <input type="text" id="schoolNameInput" placeholder="Enter full name of the school" />
+            </div>
+
+            <div class="form-group">
+              <label for="schoolPlaceInput">Place of School <span class="req">*</span></label>
+              <input type="text" id="schoolPlaceInput" placeholder="Enter place / locality of school" />
+            </div>
+
+            <div class="form-group">
+              <label for="examSelect">Scholar Exam (Category) <span class="req">*</span></label>
+              <select id="examSelect">
+                <option value="">Please Select</option>
+                <option value="KIDS 1">KIDS 1 (LKG)</option>
+                <option value="KIDS 2">KIDS 2 (UKG)</option>
+                <option value="SUB JUNIOR">SUB JUNIOR (Grade 1 &amp; 2)</option>
+                <option value="JUNIOR">JUNIOR (Grade 3 &amp; 4)</option>
+                <option value="SENIOR">SENIOR (Grade 5, 6 &amp; 7)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="talentAreaSelect">Select Key Talent Area <span class="req">*</span></label>
+              <select id="talentAreaSelect">
+                <option value="">Please Select</option>
+                <option value="Leadership Talent">Leadership Talent</option>
+                <option value="Innovative Talent">Innovative Talent</option>
+                <option value="Technical Talent">Technical Talent</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="step-label">Step 2 • Add or Select Program Students</div>
+
+          <!-- Open School Quick-Add Student -->
+          <div class="quick-add">
+            <strong class="quick-add-title">+ New Open School Student (not in list below?)</strong>
+            <div class="quick-add-row">
+              <input type="text" id="newStudentName" placeholder="Student Full Name" />
+              <input type="text" id="newStudentAdm" placeholder="Admission / Reg No" />
+              <button type="button" class="btn btn-outline" id="addStudentBtn">➕ Add to List</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="picker-header">
+              <label for="studentSearchInput">Program Students (Tap names below to select)</label>
+              <div class="picker-tools">
+                <span class="selected-counter" id="selectedCounter">0 selected</span>
+                <button type="button" class="btn-mini" id="selectAllFilteredBtn">Select Visible</button>
+                <button type="button" class="btn-mini" id="clearSelectedBtn">Clear</button>
+              </div>
+            </div>
+            <div class="tag-box" id="selectedTags">
+              <span class="empty-hint">No students selected yet...</span>
+            </div>
+            <input type="text" id="studentSearchInput" class="search-input" placeholder="🔍 Search directory by student name or admission no..." />
+            <div class="student-dropdown" id="studentList"></div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn btn-teal" id="saveParticipantsBtn">✔ Add Participant</button>
+            <button type="button" class="btn btn-ghost" id="resetAssignFormBtn">Reset Form</button>
+          </div>
+        </div>
+
+        <!-- Registered Participants Preview -->
+        <div class="section-header">
+          <div>
+            <h2>📋 Registered Participants</h2>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-outline-light" id="exportCsvBtn">⬇ Export CSV</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="filter-bar">
+            <input type="text" id="registeredSearch" placeholder="🔍 Filter by student name, Adm No, school, or place..." />
+            <select id="registeredExamFilter">
+              <option value="ALL">All Exams</option>
+              <option value="KIDS 1">KIDS 1</option>
+              <option value="KIDS 2">KIDS 2</option>
+              <option value="SUB JUNIOR">SUB JUNIOR</option>
+              <option value="JUNIOR">JUNIOR</option>
+              <option value="SENIOR">SENIOR</option>
+            </select>
+            <select id="registeredTalentFilter">
+              <option value="ALL">All Talent Areas</option>
+              <option value="Leadership Talent">Leadership Talent</option>
+              <option value="Innovative Talent">Innovative Talent</option>
+              <option value="Technical Talent">Technical Talent</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Adm No</th>
+                  <th>Student Name</th>
+                  <th>Name of School</th>
+                  <th>Place of School</th>
+                  <th>Exam</th>
+                  <th>Key Talent Area</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="registeredTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: LITTLE SCHOLAR PAYMENT -->
+      <section id="section-payment" class="hidden">
+        <div class="section-header">
+          <div>
+            <h2>💳 Little Scholar Payment</h2>
+            <div class="breadcrumb">Dashboard / <span>Little Scholar Payment</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="payment-top-bar">
+            <button type="button" class="btn btn-blue" id="togglePaymentListBtn">📜 Payment List</button>
+            <span class="muted-note" id="paymentModeHint">Select unpaid participants below to calculate ₹150/participant remittance</span>
+          </div>
+
+          <!-- Sub-view A: Make Payment -->
+          <div id="paymentCreateView">
+            <div class="payment-filter-row">
+              <div class="form-group flex-1">
+                <label for="paymentExamFilter">Select Exam</label>
+                <select id="paymentExamFilter">
+                  <option value="ALL">ALL EXAMS</option>
+                  <option value="KIDS 1">LITTLE SCHOLAR KIDS 1</option>
+                  <option value="KIDS 2">LITTLE SCHOLAR KIDS 2</option>
+                  <option value="SUB JUNIOR">LITTLE SCHOLAR SUB JUNIOR</option>
+                  <option value="JUNIOR">LITTLE SCHOLAR JUNIOR</option>
+                  <option value="SENIOR">LITTLE SCHOLAR SENIOR</option>
+                </select>
+              </div>
+              <button type="button" class="btn btn-blue" id="searchPaymentBtn">🔍 Search</button>
+              <button type="button" class="btn btn-outline" id="selectAllUnpaidBtn">☑ Select All Unpaid</button>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th class="col-check"><input type="checkbox" id="selectAllPay" aria-label="Select all unpaid students" /></th>
+                    <th>Admission No</th>
+                    <th>Student Name</th>
+                    <th>School / Place</th>
+                    <th>Exam Name</th>
+                    <th>Key Talent Area</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="paymentTableBody"></tbody>
+              </table>
+            </div>
+
+            <div class="total-banner" id="totalAmountBanner">Total Amount : ₹0 /- (0 students selected)</div>
+
+            <!-- Payment Instructions -->
+            <div class="payment-box">
+              <h4>ℹ Payment Instructions</h4>
+              <p class="payment-warn">
+                Please pay the Little Scholar fee (₹150 per student) through the official bank account / UPI QR below:
+              </p>
+              <div class="payment-info-grid">
+                <div class="bank-details">
+                  <div><strong>Name:</strong> Open School / ASMI LSTS Account</div>
+                  <div>
+                    <strong>A/C No:</strong> <span id="bankAcNo">16470200000716</span>
+                    <button type="button" class="copy-btn" data-copy="16470200000716">Copy</button>
+                  </div>
+                  <div><strong>Bank:</strong> Federal Bank, Chelari</div>
+                  <div>
+                    <strong>IFSC:</strong> <span id="bankIfsc">FDRL0001647</span>
+                    <button type="button" class="copy-btn" data-copy="FDRL0001647">Copy</button>
+                  </div>
+                </div>
+                <div class="qr-card">
+                  <svg class="qr-svg" viewBox="0 0 120 120" role="img" aria-label="Official UPI QR Code Placeholder">
+                    <rect width="120" height="120" fill="#ffffff" />
+                    <rect x="8" y="8" width="28" height="28" fill="none" stroke="#1e282c" stroke-width="4" />
+                    <rect x="15" y="15" width="14" height="14" fill="#1e282c" />
+                    <rect x="84" y="8" width="28" height="28" fill="none" stroke="#1e282c" stroke-width="4" />
+                    <rect x="91" y="15" width="14" height="14" fill="#1e282c" />
+                    <rect x="8" y="84" width="28" height="28" fill="none" stroke="#1e282c" stroke-width="4" />
+                    <rect x="15" y="91" width="14" height="14" fill="#1e282c" />
+                    <rect x="44" y="10" width="6" height="6" fill="#1e282c" />
+                    <rect x="56" y="10" width="6" height="6" fill="#1e282c" />
+                    <rect x="68" y="16" width="6" height="6" fill="#1e282c" />
+                    <rect x="44" y="24" width="12" height="6" fill="#1e282c" />
+                    <rect x="62" y="28" width="6" height="6" fill="#1e282c" />
+                    <rect x="10" y="46" width="6" height="6" fill="#1e282c" />
+                    <rect x="22" y="46" width="12" height="6" fill="#1e282c" />
+                    <rect x="44" y="44" width="14" height="14" fill="#00a65a" rx="2" />
+                    <rect x="64" y="46" width="6" height="12" fill="#1e282c" />
+                    <rect x="78" y="44" width="12" height="6" fill="#1e282c" />
+                    <rect x="98" y="46" width="10" height="6" fill="#1e282c" />
+                    <rect x="12" y="60" width="12" height="6" fill="#1e282c" />
+                    <rect x="30" y="62" width="6" height="12" fill="#1e282c" />
+                    <rect x="46" y="66" width="6" height="6" fill="#1e282c" />
+                    <rect x="58" y="64" width="12" height="6" fill="#1e282c" />
+                    <rect x="78" y="60" width="6" height="12" fill="#1e282c" />
+                    <rect x="92" y="62" width="14" height="6" fill="#1e282c" />
+                    <rect x="44" y="82" width="6" height="12" fill="#1e282c" />
+                    <rect x="56" y="80" width="12" height="6" fill="#1e282c" />
+                    <rect x="76" y="84" width="10" height="10" fill="#1e282c" />
+                    <rect x="94" y="82" width="14" height="6" fill="#1e282c" />
+                    <rect x="52" y="96" width="14" height="6" fill="#1e282c" />
+                    <rect x="72" y="102" width="6" height="8" fill="#1e282c" />
+                    <rect x="88" y="98" width="18" height="10" fill="#1e282c" />
+                  </svg>
+                  <div class="qr-caption">
+                    <strong>OFFICIAL UPI QR</strong>
+                    <span>Scan or replace with <code>qr.png</code></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Upload Payment Receipt -->
+            <h3 class="sub-heading">⬆ Upload Payment Receipt</h3>
+            <form id="receiptForm">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="payAmount">Amount (₹)</label>
+                  <input type="number" id="payAmount" readonly value="0" />
+                </div>
+                <div class="form-group">
+                  <label for="paidBy">Paid By (Name) <span class="req">*</span></label>
+                  <input type="text" id="paidBy" required placeholder="Enter payer full name" />
+                </div>
+                <div class="form-group">
+                  <label for="utrNo">Transaction / UTR No <span class="req">*</span></label>
+                  <input type="text" id="utrNo" required placeholder="Enter 12-digit UTR / Transaction ID" />
+                </div>
+                <div class="form-group">
+                  <label for="payDate">Payment Date <span class="req">*</span></label>
+                  <input type="date" id="payDate" required />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="receiptFile">Receipt (jpg, png, pdf - max 5MB) <span class="req">*</span></label>
+                <input type="file" id="receiptFile" accept=".jpg,.jpeg,.png,.pdf" required />
+                <div id="receiptPreviewBox" class="receipt-preview hidden"></div>
+              </div>
+              <button type="submit" class="btn btn-green">⬆ Submit Payment Receipt</button>
+            </form>
+          </div>
+
+          <!-- Sub-view B: Submitted Payment List -->
+          <div id="paymentHistoryView" class="hidden">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Payment Date</th>
+                    <th>UTR / Transaction ID</th>
+                    <th>Paid By</th>
+                    <th>Students</th>
+                    <th>Amount (₹)</th>
+                    <th>Receipt</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="paymentHistoryBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- SECTION 3: ADMIN - ALL SCHOOL REGISTRATIONS -->
+      <section id="section-admin" class="hidden">
+        <div class="section-header">
+          <div>
+            <h2>📋 All School Registrations</h2>
+            <div class="breadcrumb">Admin / <span>All School Registrations</span></div>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-outline-light" id="adminExportCsvBtn">⬇ Export All CSV</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="stats-grid">
+            <div class="stat-card stat-blue">
+              <div class="stat-top">
+                <span class="stat-label">Registered Schools</span>
+                <span class="stat-emoji" aria-hidden="true">🏫</span>
+              </div>
+              <div class="stat-value" id="adminStatSchools">0</div>
+              <div class="stat-sub">Unique participating schools</div>
+            </div>
+            <div class="stat-card stat-teal">
+              <div class="stat-top">
+                <span class="stat-label">Total Participants</span>
+                <span class="stat-emoji" aria-hidden="true">👥</span>
+              </div>
+              <div class="stat-value" id="adminStatTotal">0</div>
+              <div class="stat-sub">Across all schools</div>
+            </div>
+            <div class="stat-card stat-green">
+              <div class="stat-top">
+                <span class="stat-label">Paid Registrations</span>
+                <span class="stat-emoji" aria-hidden="true">✅</span>
+              </div>
+              <div class="stat-value" id="adminStatPaid">0</div>
+              <div class="stat-sub" id="adminStatPaidAmount">₹0 collected</div>
+            </div>
+            <div class="stat-card stat-amber">
+              <div class="stat-top">
+                <span class="stat-label">Pending Payment</span>
+                <span class="stat-emoji" aria-hidden="true">⏳</span>
+              </div>
+              <div class="stat-value" id="adminStatPending">0</div>
+              <div class="stat-sub" id="adminStatPendingAmount">₹0 pending</div>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <input type="text" id="adminSearchInput" placeholder="🔍 Search school, place, student name, Adm No, or UTR..." />
+            <select id="adminSchoolFilter">
+              <option value="ALL">All Schools</option>
+            </select>
+            <select id="adminExamFilter">
+              <option value="ALL">All Exams</option>
+              <option value="KIDS 1">KIDS 1</option>
+              <option value="KIDS 2">KIDS 2</option>
+              <option value="SUB JUNIOR">SUB JUNIOR</option>
+              <option value="JUNIOR">JUNIOR</option>
+              <option value="SENIOR">SENIOR</option>
+            </select>
+            <select id="adminStatusFilter">
+              <option value="ALL">All Statuses</option>
+              <option value="PAID">Paid</option>
+              <option value="PENDING">Pending</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Adm No</th>
+                  <th>Student Name</th>
+                  <th>Name of School</th>
+                  <th>Place of School</th>
+                  <th>Exam</th>
+                  <th>Key Talent Area</th>
+                  <th>Payment Status</th>
+                  <th>Receipt</th>
+                </tr>
+              </thead>
+              <tbody id="adminRegistrationsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <footer>Copyright © Open School LSTS 2026–27 • All Rights Reserved</footer>
+  </div> <!-- End #portalShell -->
+
+  <!-- Receipt Modal -->
+  <div class="modal-overlay hidden" id="receiptModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">Payment Receipt Details</h3>
+        <button type="button" class="modal-close" id="closeModalBtn" aria-label="Close modal">×</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
